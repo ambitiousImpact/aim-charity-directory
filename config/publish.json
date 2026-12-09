@@ -103,7 +103,7 @@
       "AIM-accelerated"
     ]
   },
-  "pagesBaseUrl": "https://aidan-alexander.github.io/aim-charity-directory/",
+  "pagesBaseUrl": "https://ambitiousimpact.github.io/aim-charity-directory/",
   "images": {
     "$comment": "Logos: uniform borders trimmed, then fitted inside maxWidth x maxHeight (never enlarged). Photos: square crop. Everything except SVG is re-encoded as WebP.",
     "logo": {

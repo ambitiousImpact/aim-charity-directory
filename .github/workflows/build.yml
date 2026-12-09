@@ -94,6 +94,9 @@ jobs:
 
   deploy:
     needs: build
+    # Without this, the default success() check sees the skipped (push) or failed sync job upstream of build and
+    # skips the deploy, so a push or a night with a broken sync would build but never publish.
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

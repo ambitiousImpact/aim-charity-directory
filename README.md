@@ -142,13 +142,19 @@ So the first nightly run after this lands will write, provided the secret, the *
 
 | URL | What |
 | --- | --- |
-| https://aidan-alexander.github.io/aim-charity-directory/ | Preview page with the live data |
-| https://aidan-alexander.github.io/aim-charity-directory/charities.json | The JSON the widget refreshes from |
-| https://aidan-alexander.github.io/aim-charity-directory/snippet.txt | The Squarespace code-block content as plain text, regenerated every build: open, select all, copy, paste into the code block |
-| https://aidan-alexander.github.io/aim-charity-directory/demo.html | Self-contained demo of exactly what the code block renders |
+| https://ambitiousimpact.github.io/aim-charity-directory/ | Preview page with the live data |
+| https://ambitiousimpact.github.io/aim-charity-directory/charities.json | The JSON the widget refreshes from |
+| https://ambitiousimpact.github.io/aim-charity-directory/snippet.txt | The Squarespace code-block content as plain text, regenerated every build: open, select all, copy, paste into the code block |
+| https://ambitiousimpact.github.io/aim-charity-directory/demo.html | Self-contained demo of exactly what the code block renders |
 
 `public/img/`, `public/snippet.html` and `public/demo.html` are build outputs and are not tracked in git; `public/charities.json` is tracked so the widget can be developed locally without an Airtable token. The Pages base URL lives in `config/publish.json → pagesBaseUrl`; if the repo is ever transferred or renamed, change it there and re-paste the snippet.
 
 Images are re-encoded at build time (`config/publish.json → images`): logos have uniform borders trimmed and are fitted inside 480×240, founder photos become 160×160 squares, everything except SVG becomes WebP.
 
-_Token rotation and repo transfer notes are completed in the wrap-up phase._
+## Ownership and access
+
+The repository lives in AIM's GitHub organisation, [ambitiousImpact](https://github.com/ambitiousImpact) (moved there from Aidan's personal account in December 2026 so the job isn't tied to one person). Every member of the organisation has admin rights on its repositories, so anyone in it can edit the code, run the workflow by hand and replace the repository secrets. To give a colleague access, invite them to the organisation (People → Invite member).
+
+The Airtable tokens are the one thing still tied to a person: `AIRTABLE_TOKEN2` and `MEL_SYNC_TOKEN` are personal access tokens created on Aidan's Airtable account, so they act as him and stop working if his Airtable access ends. To hand them over, whoever takes over creates tokens with the same scopes (see [Running the build locally](#running-the-build-locally) and [Syncing Countries from MEL](#syncing-countries-from-mel)) on their own Airtable account and replaces the two repository secrets (Settings → Secrets and variables → Actions). The Slack webhook in `MEL_SYNC_SLACK_WEBHOOK` likewise belongs to the Slack app it was created in.
+
+If the repository is ever moved again, its GitHub Pages address changes: update `config/publish.json → pagesBaseUrl` and `public/index.html`, push, and re-paste the snippet into Squarespace straight away (until then the live directory loses its logos and its live data).
