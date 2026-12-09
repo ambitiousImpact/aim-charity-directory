@@ -97,6 +97,12 @@
     "Talent and capacity building",
     "Climate and environment"
   ],
+  "labelTags": {
+    "$comment": "Options of the Airtable 'Cause tags' field that are published as a plain label on the charity's card only: never a cause filter, never clickable, never counted (not in the cause counts or the stealth counts). Kept in the Cause tags field so no new column is needed. A name here must match the Airtable option exactly.",
+    "tags": [
+      "AIM-accelerated"
+    ]
+  },
   "pagesBaseUrl": "https://aidan-alexander.github.io/aim-charity-directory/",
   "images": {
     "$comment": "Logos: uniform borders trimmed, then fitted inside maxWidth x maxHeight (never enlarged). Photos: square crop. Everything except SVG is re-encoded as WebP.",

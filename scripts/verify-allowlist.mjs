@@ -20,6 +20,7 @@ for (const s of statuses) {
 }
 for (const c of data.charities) {
   for (const t of c.causes) if (!config.causeTags.includes(t)) throw new Error(`Cause tag "${t}" on ${c.id} is not in the agreed list`);
+  for (const t of c.labels || []) if (!(config.labelTags?.tags || []).includes(t)) throw new Error(`Label "${t}" on ${c.id} is not in labelTags`);
 }
 
 console.log(`OK: ${path.relative(ROOT, file)}`);
@@ -28,4 +29,4 @@ const stealth = data.stealth || { total: 0, byCause: {} };
 console.log(`  stealth counts (numbers only): total ${stealth.total}; ${Object.entries(stealth.byCause).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`);
 console.log(`  charity keys: ${OUTPUT_KEYS.charity.join(', ')}`);
 console.log(`  founder keys: ${OUTPUT_KEYS.founder.join(', ')}`);
-console.log('  no Airtable URLs, no Airtable ids, statuses and cause tags within the agreed sets');
+console.log('  no Airtable URLs, no Airtable ids, statuses, cause tags and labels within the agreed sets');

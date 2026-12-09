@@ -220,6 +220,7 @@
           blurb: c.blurb ? String(c.blurb) : null,
           url: /^https?:\/\//i.test(c.url || '') ? c.url : null,
           causes: Array.isArray(c.causes) ? c.causes : [],
+          labels: (Array.isArray(c.labels) ? c.labels : []).filter(function (l) { return typeof l === 'string' && l; }),
           countries: Array.isArray(c.countries) ? c.countries : [],
           cohort: c.cohort ? String(c.cohort) : null,
           status: c.status ? String(c.status) : null,
@@ -313,7 +314,7 @@
     }
     function haystack(c) {
       if (!c._hay) {
-        c._hay = fold([c.name, plainText(c.blurb), c.cohort, c.url ? hostOf(c.url) : '', c.causes.join(' '), c.countries.join(' '),
+        c._hay = fold([c.name, plainText(c.blurb), c.cohort, c.url ? hostOf(c.url) : '', c.causes.join(' '), c.labels.join(' '), c.countries.join(' '),
           c.founders.map(function (f) { return f.name + ' ' + (f.role || ''); }).join(' ')].join(' '));
       }
       return c._hay;
@@ -515,6 +516,8 @@
         append(tags, filterTag({ className: 'aim-dir__tag--cause', style: '--chip-bg:' + s.bg + ';--chip-text:' + s.text, label: causeLabel(cause),
           ariaLabel: 'Show ' + cause + ' charities', onClick: function () { applyCause(cause); } }));
       });
+      // Labels (e.g. "AIM-accelerated") are plain text: never a filter, never clickable.
+      c.labels.forEach(function (label) { append(tags, el('li', { class: 'aim-dir__tag aim-dir__tag--label', text: label })); });
       if (c.cohort) append(tags, filterTag({ className: 'aim-dir__tag--cohort', label: c.cohort, title: 'Cohort',
         ariaLabel: 'Show the ' + cohortYear(c.cohort) + ' cohorts', onClick: function () { applyCohort(c.cohort); } }));
       append(tags, countryTags(c));

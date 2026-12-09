@@ -194,6 +194,8 @@
 .aim-dir .aim-dir__tag--filter:hover { filter: brightness(0.94); }
 .aim-dir .aim-dir__tag--dim { opacity: 0.45; }
 .aim-dir .aim-dir__tag--status { background: #5E4F4B; color: var(--aim-white); font-style: normal; }
+/* A label, not a filter: outlined rather than filled, and no pointer or hover. */
+.aim-dir .aim-dir__tag--label { background: transparent; color: #7A2231; box-shadow: inset 0 0 0 1px #7A2231; cursor: default; }
 .aim-dir .aim-dir__tag--more {
   background: transparent; border: 1px dashed #C9B7A8; color: var(--aim-muted); cursor: pointer;
 }

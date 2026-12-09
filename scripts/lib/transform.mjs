@@ -110,6 +110,7 @@ export function transform({ website, founders }, { config, continents, ignoreRea
   const warnings = [];
   const warn = (m) => warnings.push(m);
   const { allowlist, controlFields, causeTags, founderConditions } = config;
+  const labelTags = config.labelTags?.tags || [];
   const cond = ignoreReady ? { ...config.publishConditions, requireChecked: [] } : config.publishConditions;
   const continentOf = continents.countries || {};
 
@@ -166,7 +167,9 @@ export function transform({ website, founders }, { config, continents, ignoreRea
 
     const rawTags = arr(f['Cause tags']).map(str);
     const causes = causeTags.filter((t) => rawTags.includes(t));
-    for (const t of rawTags) if (t && !causeTags.includes(t)) unknownTags.add(`"${t}" on ${name}`);
+    // Label tags live in the same Airtable field but are published separately, as card-only labels.
+    const labels = labelTags.filter((t) => rawTags.includes(t));
+    for (const t of rawTags) if (t && !causeTags.includes(t) && !labelTags.includes(t)) unknownTags.add(`"${t}" on ${name}`);
 
     const countries = arr(f.Countries).map(str).filter(Boolean);
     for (const c of countries) if (!continentOf[c]) unmapped.add(c);
@@ -192,6 +195,7 @@ export function transform({ website, founders }, { config, continents, ignoreRea
       blurb: str(f.Blurb) || null,
       url,
       causes,
+      labels,
       countries,
       cohort: str(f['Cohort label']) || null,
       status: str(f.Status) || null,
@@ -238,7 +242,7 @@ export function transform({ website, founders }, { config, continents, ignoreRea
 export const OUTPUT_KEYS = {
   root: ['schemaVersion', 'generatedAt', 'causes', 'continents', 'countryContinent', 'charities', 'stealth'],
   stealth: ['total', 'byCause'],
-  charity: ['id', 'name', 'blurb', 'url', 'causes', 'countries', 'cohort', 'status', 'logo', 'founders'],
+  charity: ['id', 'name', 'blurb', 'url', 'causes', 'labels', 'countries', 'cohort', 'status', 'logo', 'founders'],
   founder: ['name', 'role', 'photo', 'linkedin'],
   image: ['src', 'width', 'height'],
 };
