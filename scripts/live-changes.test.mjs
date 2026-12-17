@@ -38,7 +38,7 @@ test('a misclick: a charity drops off, with the reason and the new total', () =>
   const c = compareLive(site([charity('One'), charity('Charity Two')]), site([charity('One')]));
   assert.ok(hasLiveChanges(c));
   const why = describeRemoval({ 'Website ready?': true, 'Exclude from website': true, Status: 'Active' }, conditions);
-  const [text] = formatLiveChanges(c, { ...links, reasons: { Charity Two: why } });
+  const [text] = formatLiveChanges(c, { ...links, reasons: { 'Charity Two': why } });
   assert.match(text, /No longer on the page\*\n• \*Charity Two\*: “Exclude from website” is ticked in Airtable/);
   assert.match(text, /1 charities shown \(was 2\)/);
 });
