@@ -151,6 +151,21 @@ So the first nightly run after this lands will write, provided the secret, the *
 
 Images are re-encoded at build time (`config/publish.json → images`): logos have uniform borders trimmed and are fitted inside 480×240, founder photos become 160×160 squares, everything except SVG becomes WebP.
 
+## Slack report of what changed on the live page
+
+After every successful deploy, the `notify` job compares the `charities.json` that was live before the build with the one that replaced it and posts the difference to the team's Slack channel for directory notifications. It is a safeguard against misclicks, such as **Exclude from website** being ticked by accident. It reports:
+
+- charities that dropped off the page, and why (which checkbox or Status in Airtable is responsible);
+- charities that are new on the page;
+- for each charity already there, any change to its name, status, cohort, countries, cause areas, labels, website, blurb, logo or founders (including their role, LinkedIn and photo);
+- a change in the number of charities counted as in stealth mode.
+
+Nothing is posted when nothing changed, and card order is not reported. If more than ten charities get a new logo or photo at once, only the number is given, because that means the images were re-compressed rather than replaced. If the comparison fails, a warning is posted, so silence always means no changes.
+
+The code is `scripts/report-live-changes.mjs`, with the comparison and wording in `scripts/lib/live-changes.mjs`. It posts through the same secret as the MEL sync digest, `MEL_SYNC_SLACK_WEBHOOK`, so both arrive in the same channel; to move them, create an incoming webhook for another channel and replace that secret. The reason for a removal can be that a charity is undercover, so it goes to Slack only and never to the (public) job log. Keep the channel internal: the sync digest also names charities that aren't public yet.
+
+To preview a message locally without posting: `node scripts/report-live-changes.mjs post --dry-run --before old.json --after public/charities.json`.
+
 ## Ownership and access
 
 The repository lives in AIM's GitHub organisation, [ambitiousImpact](https://github.com/ambitiousImpact) (moved there from Aidan's personal account in December 2026 so the job isn't tied to one person). Every member of the organisation has admin rights on its repositories, so anyone in it can edit the code, run the workflow by hand and replace the repository secrets. To give a colleague access, invite them to the organisation (People → Invite member).
