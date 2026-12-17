@@ -10,12 +10,22 @@ import { humanList } from './mel-sync.mjs';
 const arr = (v) => (Array.isArray(v) ? v : []);
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 const sameSet = (a, b) => same([...arr(a)].sort(), [...arr(b)].sort());
-const list = (v) => humanList(arr(v)) || 'none';
 const textOr = (v) => v || 'blank';
 const hostless = (u) => (u ? u.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '') : 'blank');
 
 /** Above this many charities with a changed logo or photo, report a count: it means the images were re-encoded. */
 const MAX_IMAGE_CHARITIES = 10;
+
+/** "added Guatemala; removed India": only the difference, because some charities list ten countries. */
+function listChange(before, after) {
+  const added = arr(after).filter((x) => !arr(before).includes(x));
+  const removed = arr(before).filter((x) => !arr(after).includes(x));
+  const parts = [];
+  if (added.length) parts.push(`added ${humanList(added)}`);
+  if (removed.length) parts.push(`removed ${humanList(removed)}`);
+  if (!arr(after).length) parts.push('now none');
+  return parts.join('; ');
+}
 
 /** Slack needs these three characters escaped in message text. */
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -81,9 +91,9 @@ function compareCharity(before, after) {
   if (before.name !== after.name) details.push(`Name: ${before.name} → ${after.name}`);
   if (!same(before.status, after.status)) details.push(`Status: ${textOr(before.status)} → ${textOr(after.status)}`);
   if (!same(before.cohort, after.cohort)) details.push(`Cohort: ${textOr(before.cohort)} → ${textOr(after.cohort)}`);
-  if (!sameSet(before.countries, after.countries)) details.push(`Countries: ${list(before.countries)} → ${list(after.countries)}`);
-  if (!sameSet(before.causes, after.causes)) details.push(`Cause areas: ${list(before.causes)} → ${list(after.causes)}`);
-  if (!sameSet(before.labels, after.labels)) details.push(`Labels: ${list(before.labels)} → ${list(after.labels)}`);
+  if (!sameSet(before.countries, after.countries)) details.push(`Countries: ${listChange(before.countries, after.countries)}`);
+  if (!sameSet(before.causes, after.causes)) details.push(`Cause areas: ${listChange(before.causes, after.causes)}`);
+  if (!sameSet(before.labels, after.labels)) details.push(`Labels: ${listChange(before.labels, after.labels)}`);
   if (!same(before.url, after.url)) details.push(`Website: ${hostless(before.url)} → ${hostless(after.url)}`);
   if (!same(before.blurb, after.blurb)) {
     const d = textDiff(before.blurb, after.blurb);
