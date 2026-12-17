@@ -75,6 +75,11 @@ jobs:
 
       - run: npm ci
 
+      - name: Keep a copy of what is live now, to report what changes
+        # A failure here must not hold up the site: the notify job then says in Slack that it couldn't compare.
+        continue-on-error: true
+        run: node scripts/report-live-changes.mjs save-live --out "$RUNNER_TEMP/live/before.json"
+
       - name: Pull Airtable and build public/
         run: npm run build
         env:
@@ -85,6 +90,15 @@ jobs:
 
       - name: Generate the Squarespace snippet and demo page
         run: npm run snippet
+
+      - name: Put the new version next to it
+        run: mkdir -p "$RUNNER_TEMP/live" && cp public/charities.json "$RUNNER_TEMP/live/after.json"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: live-before-after     # both files are the published charities.json, so nothing here is private
+          path: ${{ runner.temp }}/live
+          retention-days: 1
 
       - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
 
@@ -104,3 +118,30 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+
+  # Step 3: once the new version is live, tell Slack which charities were added, removed or edited (nothing is posted
+  # when nothing changed). Runs after pushes and manual runs too, so a change is reported whichever run published it.
+  notify:
+    needs: [build, deploy]
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: live-before-after
+          path: live
+
+      - name: Post what changed to Slack
+        run: node scripts/report-live-changes.mjs post --before live/before.json --after live/after.json
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.MEL_SYNC_SLACK_WEBHOOK }}
+          AIRTABLE_TOKEN: ${{ secrets.AIRTABLE_TOKEN2 }}   # read-only; used to say why a charity dropped off the page
