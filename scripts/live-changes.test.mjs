@@ -54,9 +54,9 @@ test('every published field of a charity is compared', () => {
   const edits = {
     blurb: ['Helps people in some places live better lives every day.', /Blurb/],
     url: ['https://new.org/', /Website: one\.org → new\.org/],
-    causes: [['Research'], /Cause areas: Policy → Research/],
-    labels: [['AIM-accelerated'], /Labels: none → AIM-accelerated/],
-    countries: [[], /Countries: India and Kenya → none/],
+    causes: [['Research'], /Cause areas: added Research; removed Policy$/],
+    labels: [['AIM-accelerated'], /Labels: added AIM-accelerated$/],
+    countries: [[], /Countries: removed India and Kenya; now none$/],
     cohort: ['2025 H1', /Cohort: 2024 H1 → 2025 H1/],
     status: ['Shutdown', /Status: Active → Shutdown/],
     logo: [{ src: 'img/logo-2.webp' }, /Logo changed/],
@@ -69,6 +69,12 @@ test('every published field of a charity is compared', () => {
   }
   // A field added to the published file later must be added to the comparison too.
   assert.deepEqual(Object.keys(before).filter((k) => !(k in edits)).sort(), ['id', 'name']);
+});
+
+test('a long list shows only what was added or removed', () => {
+  const many = ['Ecuador', 'Argentina', 'Brazil', 'Mexico', 'Peru'];
+  const c = compareLive(site([charity('One', { countries: [...many, 'Guatamala'] })]), site([charity('One', { countries: [...many, 'Guatemala'] })]));
+  assert.deepEqual(c.changed[0].details, ['Countries: added Guatemala; removed Guatamala']);
 });
 
 test('founder edits: role, LinkedIn, photo and removal', () => {
