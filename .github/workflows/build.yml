@@ -9,7 +9,7 @@ on:
         description: "MEL -> website sync before the build: apply (write Countries), dry-run (report only, nothing written), off (skip). 'default' = the repository variable MEL_SYNC_MODE, or apply when that is unset."
         type: choice
         default: default
-        options: [default, dry-run, apply, off]
+        options: [default, dry-run, apply, 'off']   # quoted: YAML reads a bare off as false
   push:
     branches: [main]            # a push rebuilds the site only; the sync runs on the schedule and on demand
 
