@@ -16,6 +16,19 @@ Squarespace code block snippet — renders an inline snapshot instantly,
 then fetches the live JSON and re-renders only if it changed
 ```
 
+## If Aidan is unavailable: what stops, and what to do
+
+**What stops:** the nightly updates, once Aidan's Airtable account is closed. They also stop if nobody changes this repo for 60 days, because GitHub then switches the timetable off. The directory itself stays on the website, showing the last version.
+
+**How you'd notice:** new charities and edits in Airtable stop appearing on the website, and there are red crosses, or no recent runs, in the [Actions tab](https://github.com/ambitiousImpact/aim-charity-directory/actions).
+
+**What to do:**
+
+- **Before his Airtable account is closed,** replace the two Airtable tokens with a colleague's. [Ownership and access](#ownership-and-access) says how.
+- **If GitHub has switched the timetable off,** open the Actions tab → Build and deploy directory → Enable workflow.
+
+**AIM staff:** for everything else he set up, see [what stops without him, and what to do](https://github.com/ambitiousImpact/aim-automations#if-aidan-is-suddenly-unavailable-what-stops-and-what-to-do). It's private, so if the link doesn't open, ask AIM's operations team for access to AIM's GitHub.
+
 ## Layout
 
 | Path | What |
