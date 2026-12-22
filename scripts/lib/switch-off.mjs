@@ -21,7 +21,7 @@ export function formatWarning({ idleDays, switchOff }, repoUrl) {
   return [
     `:warning: *The charity directory will stop updating around ${date}, unless someone does this quick job.*`,
     `GitHub switches off nightly jobs when nobody has changed the code for ${LIMIT_DAYS} days, and it's been ${idleDays}. The directory would stay on the website, but new charities and edits in Airtable would stop showing up.`,
-    `*If AIM still uses the directory:* <${repoUrl}/edit/main/README.md|open this page>, change the date in the "Last checked" line near the top, and press "Commit changes". You need to be in AIM's GitHub organisation.`,
+    `*If AIM still uses the directory:* <${repoUrl}/edit/main/README.md|open this page>, change the date in the "Last checked" line near the top, and press "Commit changes". If the page won't let you, you're not in AIM's GitHub organisation: please pass this message to AIM's operations team.`,
     `*If it has already stopped:* <${repoUrl}/actions/workflows/build.yml|open this page> and press "Enable workflow".`,
   ].join('\n\n');
 }
