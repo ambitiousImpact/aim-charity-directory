@@ -16,15 +16,18 @@ Squarespace code block snippet — renders an inline snapshot instantly,
 then fetches the live JSON and re-renders only if it changed
 ```
 
+Last checked that AIM still uses this: 22 December 2026
+
 ## If Aidan is unavailable: what stops, and what to do
 
-**What stops:** the nightly updates, once Aidan's Airtable account is closed. They also stop if nobody changes this repo for 60 days, because GitHub then switches the timetable off. The directory itself stays on the website, showing the last version.
+**What stops:** the nightly updates, once Aidan's Airtable account is closed. They also stop if nobody changes this repo for 60 days, because GitHub then switches the timetable off. From day 45, a warning goes to the Slack channel for directory notifications. The directory itself stays on the website, showing the last version.
 
 **How you'd notice:** new charities and edits in Airtable stop appearing on the website, and there are red crosses, or no recent runs, in the [Actions tab](https://github.com/ambitiousImpact/aim-charity-directory/actions).
 
 **What to do:**
 
 - **Before his Airtable account is closed,** replace the two Airtable tokens with a colleague's. [Ownership and access](#ownership-and-access) says how.
+- **If the Slack warning appears,** and AIM still uses the directory, change the date in the "Last checked" line above. That counts as a change, so it gives you another 60 days.
 - **If GitHub has switched the timetable off,** open the Actions tab → Build and deploy directory → Enable workflow.
 
 **AIM staff:** for everything else he set up, see [what stops without him, and what to do](https://github.com/ambitiousImpact/aim-automations#if-aidan-is-suddenly-unavailable-what-stops-and-what-to-do). It's private, so if the link doesn't open, ask AIM's operations team for access to AIM's GitHub.
@@ -151,7 +154,7 @@ So the first nightly run after this lands will write, provided the secret, the *
 
 ## Deployment
 
-`.github/workflows/build.yml` runs every night at 03:17 UTC, on every push to `main`, and on demand (Actions tab → *Build and deploy directory* → *Run workflow*). Nightly and manual runs start with the MEL sync job described above; then the build pulls Airtable with the repository secret **`AIRTABLE_TOKEN2`**, builds `public/`, runs the allowlist check, generates the snippet, commits a changed `public/charities.json` back to `main`, and deploys `public/` to GitHub Pages:
+`.github/workflows/build.yml` runs every night at 03:17 UTC, on every push to `main`, and on demand (Actions tab → *Build and deploy directory* → *Run workflow*). Nightly and manual runs start with the MEL sync job described above; then the build pulls Airtable with the repository secret **`AIRTABLE_TOKEN2`**, builds `public/`, runs the allowlist check, generates the snippet, and deploys `public/` to GitHub Pages. Nothing is committed back:
 
 | URL | What |
 | --- | --- |
@@ -160,7 +163,7 @@ So the first nightly run after this lands will write, provided the secret, the *
 | https://ambitiousimpact.github.io/aim-charity-directory/snippet.txt | The Squarespace code-block content as plain text, regenerated every build: open, select all, copy, paste into the code block |
 | https://ambitiousimpact.github.io/aim-charity-directory/demo.html | Self-contained demo of exactly what the code block renders |
 
-`public/img/`, `public/snippet.html` and `public/demo.html` are build outputs and are not tracked in git; `public/charities.json` is tracked so the widget can be developed locally without an Airtable token. The Pages base URL lives in `config/publish.json → pagesBaseUrl`; if the repo is ever transferred or renamed, change it there and re-paste the snippet.
+`public/charities.json`, `public/img/`, `public/snippet.html` and `public/demo.html` are build outputs and are not tracked in git. This repository is public, so a tracked `charities.json` would keep a permanent record of every charity ever listed, including any later marked undercover. The Pages base URL lives in `config/publish.json → pagesBaseUrl`; if the repo is ever transferred or renamed, change it there and re-paste the snippet.
 
 Images are re-encoded at build time (`config/publish.json → images`): logos have uniform borders trimmed and are fitted inside 480×240, founder photos become 160×160 squares, everything except SVG becomes WebP.
 
@@ -178,6 +181,12 @@ Nothing is posted when nothing changed, and card order is not reported. If more 
 The code is `scripts/report-live-changes.mjs`, with the comparison and wording in `scripts/lib/live-changes.mjs`. It posts through the same secret as the MEL sync digest, `MEL_SYNC_SLACK_WEBHOOK`, so both arrive in the same channel; to move them, create an incoming webhook for another channel and replace that secret. The reason for a removal can be that a charity is undercover, so it goes to Slack only and never to the (public) job log. Keep the channel internal: the sync digest also names charities that aren't public yet.
 
 To preview a message locally without posting: `node scripts/report-live-changes.mjs post --dry-run --before old.json --after public/charities.json`.
+
+## Warning before GitHub switches it off
+
+In a public repository, GitHub switches scheduled workflows off after 60 days with no repository activity. The `warn-before-switch-off` job counts the days since the last commit and posts to the same Slack channel on days 45, 50, 55 and 58, saying what to do. The code is `scripts/warn-before-switch-off.mjs`. To preview the message: `LAST_CHANGE=<a date 45 days ago> node scripts/warn-before-switch-off.mjs --dry-run`.
+
+Don't replace it with a job that keeps itself on, such as one that makes dummy commits. GitHub took down a popular action that did that, for getting round its inactivity rule, and the live directory is served from this repository.
 
 ## Ownership and access
 

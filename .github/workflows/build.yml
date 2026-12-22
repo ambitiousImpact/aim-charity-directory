@@ -145,3 +145,22 @@ jobs:
         env:
           SLACK_WEBHOOK_URL: ${{ secrets.MEL_SYNC_SLACK_WEBHOOK }}
           AIRTABLE_TOKEN: ${{ secrets.AIRTABLE_TOKEN2 }}   # read-only; used to say why a charity dropped off the page
+
+  # GitHub switches scheduled workflows off in public repositories after 60 days without a change. From day 45, warn the
+  # team in Slack, so that someone can decide to keep the directory going. This only warns: see the note in the script.
+  warn-before-switch-off:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - run: node scripts/warn-before-switch-off.mjs
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.MEL_SYNC_SLACK_WEBHOOK }}
