@@ -154,7 +154,7 @@ test('plan: without an override field id the row is written (the CLI refuses --a
 });
 
 test('plan: a MEL charity with no website row is created with the agreed fields and Website ready? unticked', () => {
-  const p = plan([melRecord('recM9', 'New Charity', ['recBihar'], { [M.undercover]: 'Yes', [M.cohort]: ['recCEGI'] })], []);
+  const p = plan([melRecord('recM9', 'New Charity', ['recBihar'], { [M.affiliation]: 'AIM-black', [M.cohort]: ['recCEGI'] })], []);
   assert.equal(p.creates.length, 1);
   const c = p.creates[0];
   assert.equal(c.fields[F.displayName], 'New Charity');
@@ -193,6 +193,20 @@ test('plan: a website key that points at no MEL record is warned about', () => {
   assert.equal(p.warnings.filter((w) => w.code === 'stale-key').length, 1);
 });
 
+test('plan: an undercover row may outlive its MEL record: no warning, and nothing is written', () => {
+  const p = plan([], [websiteRow('recW1', 'Undercover charity', 'recGone', [], { [F.undercover]: true })]);
+  assert.equal(p.warnings.length, 0);
+  assert.equal(p.updates.length, 0);
+  assert.equal(p.creates.length, 0);
+});
+
+test('plan: only AIM-black counts as undercover in MEL', () => {
+  for (const [affiliation, ticked] of [['AIM-black', true], ['AIM-promoted', undefined], ['Unique', undefined], ['TBD', undefined], [undefined, undefined]]) {
+    const p = plan([melRecord('recM9', 'New Charity', ['recIndia'], affiliation ? { [M.affiliation]: affiliation } : {})], []);
+    assert.equal(p.creates[0].fields[F.undercover], ticked, String(affiliation));
+  }
+});
+
 test('plan: unlinked website rows are reported with MEL name suggestions, never written', () => {
   const p = plan([melRecord('recM1', 'Lafiya Nigeria', ['recIndia'], { [M.previousNames]: 'Lafiya, Old Name' })], [websiteRow('recW1', 'Lafiya', '', ['Nigeria'])]);
   assert.equal(p.updates.length, 0);
@@ -224,7 +238,7 @@ test('plan: new select options and missing continents are listed', () => {
 });
 
 test('output: redaction names only rows that are already public; the Slack digest keeps names', () => {
-  const mel = [melRecord('recM1', 'Public One', ['recIndia']), melRecord('recM2', 'Secret One', ['recUK'], { [M.undercover]: 'Yes' })];
+  const mel = [melRecord('recM1', 'Public One', ['recIndia']), melRecord('recM2', 'Secret One', ['recUK'], { [M.affiliation]: 'AIM-black' })];
   const website = [websiteRow('recW1', 'Public One', 'recM1', []), websiteRow('recW2', 'Secret One', 'recM2', [], { [F.undercover]: true })];
   const p = plan(mel, website);
   const redacted = formatPlan(p, { redact: true }).join('\n');
@@ -336,7 +350,7 @@ test('state: a created row carries the remembered MEL value too', () => {
 });
 
 test('output: drift flags appear in the plan, the digest (with the untick instruction) and the step summary; hidden rows stay hidden', () => {
-  const mel = [melRecord('recM1', 'Animal Ask', ['recUK']), melRecord('recM2', 'Secret', ['recIndia'], { [M.undercover]: 'Yes' })];
+  const mel = [melRecord('recM1', 'Animal Ask', ['recUK']), melRecord('recM2', 'Secret', ['recIndia'], { [M.affiliation]: 'AIM-black' })];
   const website = [
     websiteRow('recW1', 'Animal Ask', 'recM1', ['Global'], { [OVERRIDE]: true, [STATE]: 'Vietnam' }),
     websiteRow('recW2', 'Secret', 'recM2', ['Global'], { [OVERRIDE]: true, [STATE]: 'Vietnam', [F.undercover]: true }),

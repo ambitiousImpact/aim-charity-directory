@@ -154,8 +154,8 @@ export const SYNCABLE_FIELDS = {
     label: 'Undercover?',
     websiteField: 'undercover',
     empty: false,
-    // MEL's Undercover? is free text ("Yes", "Private research report", ...): anything non-blank counts.
-    compute: (rec, ctx) => ({ value: str(rec.fields[ctx.melFields.undercover]) !== '', notes: [] }),
+    // From MEL's "AIM affiliation": "AIM-black" is the option for undercover charities.
+    compute: (rec, ctx) => ({ value: selectName(rec.fields[ctx.melFields.affiliation]) === 'AIM-black', notes: [] }),
     current: (row, F) => row.fields[F.undercover] === true,
     equal: (a, b) => Boolean(a) === Boolean(b),
     format: (v) => (v ? 'ticked' : 'unticked'),
@@ -297,8 +297,9 @@ export function planSync(
     warn('duplicate-key', `${rows.length} website rows share MEL Charity ID ${key}; none of them is written until that is fixed`, { id: key, hidden: rows.some((r) => r.hidden) });
   }
   const melById = new Map(mel.map((r) => [r.id, r]));
-  for (const [key, { name, hidden }] of byMel) {
-    if (!melById.has(key)) warn('stale-key', `website row points at MEL record ${key}, which is not in MEL Charities`, { name, hidden, id: key });
+  for (const [key, { row, name, hidden }] of byMel) {
+    // An undercover row may outlive its MEL record: it still counts towards the undercover totals.
+    if (!melById.has(key) && row.fields[F.undercover] !== true) warn('stale-key', `website row points at MEL record ${key}, which is not in MEL Charities`, { name, hidden, id: key });
   }
 
   const optionSet = countryOptions ? new Set(countryOptions) : null;
