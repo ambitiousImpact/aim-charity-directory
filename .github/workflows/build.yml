@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Step 1: make the website base's Countries follow MEL (scripts/sync-from-mel.mjs). MEL is only ever read.
+  # Step 1: make the website base's Countries and AIM affiliation follow MEL (scripts/sync-from-mel.mjs). MEL is only ever read.
   # Mode: workflow input, else the repository variable MEL_SYNC_MODE, else apply (auto-apply nightly, with a Slack
   # digest of what changed). Set MEL_SYNC_MODE=dry-run to stage changes for approval instead, off to skip the job.
   sync:
@@ -44,7 +44,7 @@ jobs:
 
       - run: npm ci
 
-      - name: Sync Countries from MEL (${{ env.SYNC_MODE }})
+      - name: Sync from MEL (${{ env.SYNC_MODE }})
         # --redact: this repository is public, so its logs and step summaries are public. Only rows that are
         # already on the website are named; everything else appears as "[hidden] rec...". The Slack digest
         # (internal channel) carries full names.

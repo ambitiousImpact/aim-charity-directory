@@ -2,9 +2,10 @@
 // difference in plain English for Slack. Pure functions: no network, no files.
 //
 // Both inputs are the published file, so a comparison only ever contains public information. The one thing that
-// isn't public is WHY a charity dropped off the page (describeRemoval, from its Airtable checkboxes): that goes to
+// isn't public is WHY a charity dropped off the page (describeRemoval, from its Airtable row): that goes to
 // the internal Slack channel and must never be logged.
 
+import { selectRules } from './airtable.mjs';
 import { humanList } from './mel-sync.mjs';
 
 const arr = (v) => (Array.isArray(v) ? v : []);
@@ -156,6 +157,7 @@ export function describeRemoval(fields, conditions) {
   const why = [];
   for (const f of conditions.requireUnchecked || []) if (fields[f] === true) why.push(`“${f}” is ticked`);
   for (const f of conditions.requireChecked || []) if (fields[f] !== true) why.push(`“${f}” is unticked`);
+  for (const [f, allowed] of selectRules(conditions)) if (!allowed.includes(fields[f])) why.push(`${f} is ${fields[f] ? `“${fields[f]}”` : 'blank'}`);
   const status = fields[conditions.statusField || 'Status'];
   if (conditions.statusIn?.length && !conditions.statusIn.includes(status)) why.push(`Status is ${status ? `“${status}”` : 'blank'}`);
   return why.length ? `${humanList(why)} in Airtable` : 'its Airtable row looks publishable, so this needs a look';

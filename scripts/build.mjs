@@ -6,13 +6,13 @@
 //   node scripts/build.mjs --from-raw raw       offline: build from a previous dump
 //   node scripts/build.mjs --skip-images        don't download Airtable attachments (repo assets are still used)
 //   node scripts/build.mjs --out public         output directory (default: public)
-//   node scripts/build.mjs --ignore-ready       DESIGN PREVIEW ONLY: don't require "Website ready?" (Undercover/Exclude/Status
+//   node scripts/build.mjs --ignore-ready       DESIGN PREVIEW ONLY: don't require "Website ready?" (AIM affiliation/Exclude/Status
 //                                               still apply); writes to design/preview-data instead of public
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildPublishFormula, getToken, listAllRecords } from './lib/airtable.mjs';
+import { buildPublishFormula, getToken, listAllRecords, selectRules } from './lib/airtable.mjs';
 import { assertAllowlisted, countStealth, transform } from './lib/transform.mjs';
 import { rehostImages } from './lib/images.mjs';
 
@@ -54,7 +54,7 @@ async function main() {
       throw new Error('--ignore-ready output is design preview data and must not go to public/; pass --out elsewhere');
     }
     log('NOTE: --ignore-ready: the "Website ready?" checkbox is not required for this build.');
-    log('      Undercover?/Exclude/Status rules still apply. Output is for design preview only.');
+    log('      AIM affiliation/Exclude/Status rules still apply. Output is for design preview only.');
   }
 
   let website;
@@ -96,7 +96,7 @@ async function main() {
         token,
         baseId,
         tableId: tables.website.id,
-        fields: [stealthConditions.countField, stealthConditions.statusField || 'Status', ...(stealthConditions.requireChecked || []), ...(stealthConditions.requireUnchecked || [])],
+        fields: [stealthConditions.countField, stealthConditions.statusField || 'Status', ...(stealthConditions.requireChecked || []), ...(stealthConditions.requireUnchecked || []), ...selectRules(stealthConditions).map(([f]) => f)],
         filterByFormula: stealthFormula,
         log,
       });

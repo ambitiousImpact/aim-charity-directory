@@ -23,7 +23,8 @@ const site = (charities, stealth = 8) => ({ charities, stealth: { total: stealth
 const links = { directoryUrl: 'https://d.example', airtableUrl: 'https://a.example', when: new Date('2026-12-17T03:30:00Z') };
 const conditions = {
   requireChecked: ['Website ready?'],
-  requireUnchecked: ['Undercover?', 'Exclude from website'],
+  requireUnchecked: ['Exclude from website'],
+  selectIn: { 'AIM affiliation': ['AIM-promoted', 'AIM-listed'] },
   statusField: 'Status',
   statusIn: ['Active', 'Shutdown', 'Merged'],
 };
@@ -37,7 +38,7 @@ test('nothing changed: no message, and the order of countries or cards is not a 
 test('a misclick: a charity drops off, with the reason and the new total', () => {
   const c = compareLive(site([charity('One'), charity('Charity Two')]), site([charity('One')]));
   assert.ok(hasLiveChanges(c));
-  const why = describeRemoval({ 'Website ready?': true, 'Exclude from website': true, Status: 'Active' }, conditions);
+  const why = describeRemoval({ 'Website ready?': true, 'AIM affiliation': 'AIM-promoted', 'Exclude from website': true, Status: 'Active' }, conditions);
   const [text] = formatLiveChanges(c, { ...links, reasons: { 'Charity Two': why } });
   assert.match(text, /No longer on the page\*\n• \*Charity Two\*: “Exclude from website” is ticked in Airtable/);
   assert.match(text, /1 charities shown \(was 2\)/);
@@ -107,9 +108,10 @@ test('a change in the stealth count alone is reported', () => {
 });
 
 test('removal reasons', () => {
-  assert.match(describeRemoval({ Status: 'Pre-launch' }, conditions), /“Website ready\?” is unticked and Status is “Pre-launch”/);
+  assert.match(describeRemoval({ 'AIM affiliation': 'AIM-listed', Status: 'Pre-launch' }, conditions), /“Website ready\?” is unticked and Status is “Pre-launch”/);
   assert.match(describeRemoval(undefined, conditions), /no row with this name/);
-  assert.match(describeRemoval({ 'Website ready?': true, Status: 'Active' }, conditions), /needs a look/);
+  assert.match(describeRemoval({ 'Website ready?': true, 'AIM affiliation': 'AIM-black', Status: 'Active' }, conditions), /^AIM affiliation is “AIM-black” in Airtable$/);
+  assert.match(describeRemoval({ 'Website ready?': true, 'AIM affiliation': 'AIM-listed', Status: 'Active' }, conditions), /needs a look/);
 });
 
 test('blurb changes show only the part that changed', () => {

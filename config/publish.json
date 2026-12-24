@@ -18,9 +18,16 @@
       "Website ready?"
     ],
     "requireUnchecked": [
-      "Undercover?",
       "Exclude from website"
     ],
+    "selectIn": {
+      "$comment": "Select field -> the values that allow a charity on the page. Any other value, and a blank, keeps it off. AIM affiliation follows MEL every night (scripts/sync-from-mel.mjs). 'Unique' is AIM's label for a charity with an arrangement of its own.",
+      "AIM affiliation": [
+        "AIM-promoted",
+        "AIM-listed",
+        "Unique"
+      ]
+    },
     "statusField": "Status",
     "statusIn": [
       "Active",
@@ -31,12 +38,14 @@
   },
   "stealthConditions": {
     "$comment": "Charities counted (never named) as 'in stealth mode'. Only the aggregate count is published: a total, plus a per-cause count for the causes in publishCauses. No other field of these records is fetched or written.",
-    "requireChecked": [
-      "Undercover?"
-    ],
     "requireUnchecked": [
       "Exclude from website"
     ],
+    "selectIn": {
+      "AIM affiliation": [
+        "AIM-black"
+      ]
+    },
     "statusField": "Status",
     "statusIn": [
       "Active"
@@ -76,7 +85,7 @@
     "$comment": "Fetched so the publish rules can be re-checked in code and founders joined to charities; never written to the output.",
     "website": [
       "Website ready?",
-      "Undercover?",
+      "AIM affiliation",
       "Exclude from website",
       "Status"
     ],

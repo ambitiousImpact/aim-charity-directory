@@ -19,15 +19,23 @@ export function getTokenFromEnv(name, hint = `  export ${name}=...`, env = proce
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** The `selectIn` rules as [field, allowed values] pairs. An empty list would let everything through, so it is refused. */
+export function selectRules(conditions) {
+  const rules = Object.entries(conditions.selectIn || {}).filter(([field]) => !field.startsWith('$'));
+  for (const [field, allowed] of rules) if (!Array.isArray(allowed) || !allowed.length) throw new Error(`config/publish.json: selectIn "${field}" lists no values`);
+  return rules;
+}
+
 /**
  * Build the Airtable filterByFormula that mirrors the publish rules in config/publish.json.
  * Example output:
- *   AND({Website ready?},NOT({Undercover?}),NOT({Exclude from website}),OR({Status}="Active",{Status}="Shutdown",{Status}="Merged"))
+ *   AND({Website ready?},NOT({Exclude from website}),OR({AIM affiliation}="AIM-promoted",{AIM affiliation}="AIM-listed"),OR({Status}="Active",{Status}="Shutdown",{Status}="Merged"))
  */
 export function buildPublishFormula(conditions) {
   const parts = [];
   for (const field of conditions.requireChecked || []) parts.push(`{${field}}`);
   for (const field of conditions.requireUnchecked || []) parts.push(`NOT({${field}})`);
+  for (const [field, allowed] of selectRules(conditions)) parts.push(`OR(${allowed.map((v) => `{${field}}="${v}"`).join(',')})`);
   if (conditions.statusIn?.length) {
     const statusField = conditions.statusField || 'Status';
     parts.push(`OR(${conditions.statusIn.map((s) => `{${statusField}}="${s}"`).join(',')})`);

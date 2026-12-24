@@ -150,17 +150,22 @@ export const SYNCABLE_FIELDS = {
     toState: (v) => str(v) || STATE_NONE,
     fromState: (text) => (str(text) ? (str(text) === STATE_NONE ? '' : str(text)) : null),
   },
-  undercover: {
-    label: 'Undercover?',
-    websiteField: 'undercover',
-    empty: false,
-    // From MEL's "AIM affiliation": "AIM-black" is the option for undercover charities.
-    compute: (rec, ctx) => ({ value: selectName(rec.fields[ctx.melFields.affiliation]) === 'AIM-black', notes: [] }),
-    current: (row, F) => row.fields[F.undercover] === true,
-    equal: (a, b) => Boolean(a) === Boolean(b),
-    format: (v) => (v ? 'ticked' : 'unticked'),
-    toState: (v) => (v ? 'ticked' : 'unticked'),
-    fromState: (text) => (str(text) ? str(text) === 'ticked' : null),
+  affiliation: {
+    label: 'AIM affiliation',
+    websiteField: 'affiliation',
+    empty: '',
+    // Decides whether the charity may be on the page at all (config/publish.json -> selectIn).
+    compute: (rec, ctx) => {
+      const value = selectName(rec.fields[ctx.melFields.affiliation]);
+      if (!value) return { value: '', skipReason: 'MEL AIM affiliation is blank (blank never clears the website)', notes: [] };
+      if (!ctx.affiliation.known.includes(value)) return { value: '', unknown: value, skipReason: 'MEL AIM affiliation is an option the directory does not know (website left as it is)', notes: [] };
+      return { value, notes: [] };
+    },
+    current: (row, F) => selectName(row.fields[F.affiliation]),
+    equal: (a, b) => str(a) === str(b),
+    format: (v) => str(v) || '(blank)',
+    toState: (v) => str(v) || STATE_NONE,
+    fromState: (text) => (str(text) ? (str(text) === STATE_NONE ? '' : str(text)) : null),
   },
 };
 
@@ -215,9 +220,9 @@ export function resolveStateFields(schema, config) {
 /* ------------------------------------------------------------------------------------------------- plan */
 
 /** A website row is already public when it passes the same rules the build applies. */
-export function isPublicRow(row, F, statusIn) {
+export function isPublicRow(row, F, statusIn, affiliationIn) {
   const f = row.fields || {};
-  return f[F.websiteReady] === true && f[F.undercover] !== true && f[F.excludeFromWebsite] !== true && statusIn.includes(selectName(f[F.status]));
+  return f[F.websiteReady] === true && affiliationIn.includes(selectName(f[F.affiliation])) && f[F.excludeFromWebsite] !== true && statusIn.includes(selectName(f[F.status]));
 }
 
 const normName = (s) =>
@@ -226,6 +231,8 @@ const normName = (s) =>
     .replace(/\([^)]*\)/g, ' ')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+
+const unknownAffiliation = (value) => `MEL's AIM affiliation is "${value}", which the directory doesn't know, so the website was left as it is`;
 
 const listMinus = (a, b) => {
   if (!Array.isArray(a)) return [];
@@ -239,11 +246,11 @@ const listMinus = (a, b) => {
  * @param {{ config: object, overrideFieldIds?: object, stateFieldIds?: object, statusIn?: string[], continents?: object }} deps
  *   overrideFieldIds: { countries: 'fld...' } per synced field whose override checkbox exists (missing = no override possible)
  *   stateFieldIds:    { countries: 'fld...' } per field that has a "(from MEL)" state field (missing = no drift flags)
- *   statusIn: statuses the build publishes (from config/publish.json), used only to decide which names a public log may show
+ *   statusIn, affiliationIn: what the build publishes (from config/publish.json), used only to decide which names a public log may show
  */
 export function planSync(
   { mel, website, places, cohorts, countryOptions = null },
-  { config, overrideFieldIds = {}, stateFieldIds = {}, statusIn = ['Active', 'Shutdown', 'Merged'], continents = null }
+  { config, overrideFieldIds = {}, stateFieldIds = {}, statusIn = ['Active', 'Shutdown', 'Merged'], affiliationIn = ['AIM-promoted', 'AIM-listed'], continents = null }
 ) {
   const F = config.website.fields;
   const M = config.mel.tables.charities.fields;
@@ -255,6 +262,7 @@ export function planSync(
     cohorts,
     placeRules: { placeTypes: config.mel.placeTypes, regionsKept: config.mel.regionsKeptAsOptions || [], nameMap: config.countryNameMap || {} },
     cohortRules: config.cohortLabel || {},
+    affiliation: config.affiliation,
   };
 
   const plan = {
@@ -274,13 +282,23 @@ export function planSync(
   };
   const warn = (code, text, extra = {}) => plan.warnings.push({ code, text, ...extra });
 
+  const melById = new Map(mel.map((r) => [r.id, r]));
+  // A row is named in the public log only if it is public now AND stays public: a charity that MEL has just made
+  // AIM-black is still on the page when this runs, and the log must not say so. Its record id is left out too ('no-id'):
+  // earlier public logs may have printed that id next to the charity's name.
+  const isHidden = (row, melId) => {
+    const affiliations = [selectName(row.fields[F.affiliation]), selectName(melById.get(melId)?.fields[M.affiliation])];
+    if (affiliations.some((v) => v !== '' && !affiliationIn.includes(v))) return 'no-id';
+    return !isPublicRow(row, F, statusIn, affiliationIn);
+  };
+
   // Website rows by MEL Charity ID. Duplicated keys are never written.
   const byMel = new Map();
   const dupes = new Map();
   for (const row of website) {
     const key = str(row.fields[F.melCharityId]);
     const name = str(row.fields[F.displayName]) || '(no display name)';
-    const hidden = !isPublicRow(row, F, statusIn);
+    const hidden = isHidden(row, key);
     if (!key) {
       plan.unlinked.push({ websiteId: row.id, name, hidden, suggestions: [] });
       continue;
@@ -296,10 +314,9 @@ export function planSync(
   for (const [key, rows] of dupes) {
     warn('duplicate-key', `${rows.length} website rows share MEL Charity ID ${key}; none of them is written until that is fixed`, { id: key, hidden: rows.some((r) => r.hidden) });
   }
-  const melById = new Map(mel.map((r) => [r.id, r]));
   for (const [key, { row, name, hidden }] of byMel) {
-    // An undercover row may outlive its MEL record: it still counts towards the undercover totals.
-    if (!melById.has(key) && row.fields[F.undercover] !== true) warn('stale-key', `website row points at MEL record ${key}, which is not in MEL Charities`, { name, hidden, id: key });
+    // An AIM-black row may outlive its MEL record: it keeps its affiliation and still counts towards the stealth totals.
+    if (!melById.has(key) && selectName(row.fields[F.affiliation]) !== ctx.affiliation.black) warn('stale-key', `website row points at MEL record ${key}, which is not in MEL Charities`, { name, hidden, id: key });
   }
 
   const optionSet = countryOptions ? new Set(countryOptions) : null;
@@ -331,7 +348,8 @@ export function planSync(
       if (targets.cohortLabel.value) fields[F.cohortLabel] = targets.cohortLabel.value;
       if (targets.status.value) fields[F.status] = targets.status.value;
       if (targets.countries.value.length) fields[F.countries] = targets.countries.value;
-      if (targets.undercover.value) fields[F.undercover] = true;
+      if (targets.affiliation.value) fields[F.affiliation] = targets.affiliation.value;
+      if (targets.affiliation.unknown) warn('unknown-affiliation', unknownAffiliation(targets.affiliation.unknown), { name: melName, hidden: true, id: rec.id });
       // Website ready? is deliberately left unticked: a new row is never published until someone finishes it.
       for (const [key, stateId] of Object.entries(stateFieldIds)) if (SYNCABLE_FIELDS[key]) fields[stateId] = SYNCABLE_FIELDS[key].toState(targets[key].value, ctx);
       noteOptions(targets.countries.value);
@@ -344,7 +362,7 @@ export function planSync(
           'Cohort label': SYNCABLE_FIELDS.cohortLabel.format(targets.cohortLabel.value),
           Status: SYNCABLE_FIELDS.status.format(targets.status.value),
           Countries: SYNCABLE_FIELDS.countries.format(targets.countries.value),
-          'Undercover?': SYNCABLE_FIELDS.undercover.format(targets.undercover.value),
+          'AIM affiliation': SYNCABLE_FIELDS.affiliation.format(targets.affiliation.value),
         },
         notes: [...targets.countries.notes, ...targets.cohortLabel.notes],
       });
@@ -353,6 +371,7 @@ export function planSync(
 
     const { row, name, hidden } = hit;
     const update = { websiteId: row.id, melId: rec.id, name, hidden, fields: [] };
+    if (targets.affiliation.unknown) warn('unknown-affiliation', unknownAffiliation(targets.affiliation.unknown), { name, hidden, id: row.id });
     for (const [key, def] of Object.entries(SYNCABLE_FIELDS)) {
       const target = targets[key];
       const before = def.current(row, F);
@@ -408,6 +427,11 @@ export function planSync(
       }
       if (key === 'countries') noteOptions(target.value);
       update.fields.push({ key, label: def.label, fieldId: F[def.websiteField], before, after: target.value, beforeText: def.format(before), afterText: def.format(target.value), notes: target.notes });
+      // A charity that stops being AIM-black in MEL must not go public overnight on one click there: someone has to
+      // tick "Website ready?" again. This is the only time the sync touches that checkbox.
+      if (key === 'affiliation' && before === ctx.affiliation.black && row.fields[F.websiteReady] === true) {
+        update.fields.push({ key: 'websiteReady', label: 'Website ready?', fieldId: F.websiteReady, before: true, after: false, beforeText: 'ticked', afterText: 'unticked', notes: [] });
+      }
     }
     if (update.fields.length) plan.updates.push(update);
   }
@@ -433,9 +457,9 @@ export function planSync(
   return plan;
 }
 
-/** True when the run has something worth telling people about: a content write, a new row, or a drift flag. */
+/** True when the run has something worth telling people about: a content write, a new row, a drift flag, or an AIM affiliation it can't place. */
 export function hasChanges(plan) {
-  return plan.updates.length > 0 || plan.creates.length > 0 || plan.drift.length > 0;
+  return plan.updates.length > 0 || plan.creates.length > 0 || plan.drift.length > 0 || plan.warnings.some((w) => w.code === 'unknown-affiliation');
 }
 
 /* ------------------------------------------------------------------------------------------- formatting */
@@ -443,11 +467,12 @@ export function hasChanges(plan) {
 /**
  * How a row is named in output. With redact=true (public Action logs), only rows that are already public on
  * the website are named; everything else shows as "[hidden]" plus its record id, which identifies nothing
- * without access to the base. Record ids are kept so a row can still be found from the log.
+ * without access to the base. Record ids are kept so a row can still be found from the log, except for charities whose
+ * AIM affiliation keeps them off the page (hidden: 'no-id'), because an older log may pair that id with a name.
  */
 export function label(item, redact) {
   const id = item.websiteId || item.melId || item.id || '';
-  if (redact && item.hidden) return `[hidden] ${id}`.trim();
+  if (redact && item.hidden) return item.hidden === 'no-id' ? '[hidden]' : `[hidden] ${id}`.trim();
   return id ? `${item.name} (${id})` : item.name;
 }
 
@@ -566,11 +591,12 @@ const DIGEST_PHRASES = {
   countries: { noun: 'Implementing countries', text: (v) => (arr(v).length ? humanList(normaliseCountries(v)) : 'none') },
   status: { noun: 'Status', text: (v) => str(v) || 'blank' },
   cohortLabel: { noun: 'Cohort label', text: (v) => str(v) || 'blank' },
-  undercover: { noun: 'Undercover flag', text: (v) => (v ? 'ticked' : 'unticked') },
+  affiliation: { noun: 'AIM affiliation', text: (v) => str(v) || 'blank' },
 };
 
 /** One plain-English sentence for a field change, e.g. "Implementing countries changed from Botswana to Botswana and Zambia". */
 export function describeChange(f) {
+  if (f.key === 'websiteReady') return '“Website ready?” unticked, because it was AIM-black until now. Tick it again in Airtable if it should be on the page';
   const p = DIGEST_PHRASES[f.key] || { noun: f.label, text: (v) => String(v) };
   if (f.key === 'countries' && !arr(f.before).length) return `${p.noun} set to ${p.text(f.after)}`;
   return `${p.noun} changed from ${p.text(f.before)} to ${p.text(f.after)}`;

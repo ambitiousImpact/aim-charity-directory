@@ -57,11 +57,11 @@ const placeRules = { placeTypes: config.mel.placeTypes, regionsKept: config.mel.
 
 const melRecord = (id, name, placeIds, extra = {}) => ({
   id,
-  fields: { [M.name]: name, [M.places]: placeIds, [M.status]: 'Active', [M.cohort]: ['recC2025H1'], ...extra },
+  fields: { [M.name]: name, [M.places]: placeIds, [M.status]: 'Active', [M.cohort]: ['recC2025H1'], [M.affiliation]: 'AIM-promoted', ...extra },
 });
 const websiteRow = (id, name, melId, countries, extra = {}) => ({
   id,
-  fields: { [F.displayName]: name, [F.melCharityId]: melId, [F.countries]: countries, [F.status]: 'Active', [F.cohortLabel]: '2025 H1', [F.websiteReady]: true, ...extra },
+  fields: { [F.displayName]: name, [F.melCharityId]: melId, [F.countries]: countries, [F.status]: 'Active', [F.cohortLabel]: '2025 H1', [F.affiliation]: 'AIM-promoted', [F.websiteReady]: true, ...extra },
 });
 const plan = (mel, website, opts = {}) => planSync({ mel, website, places, cohorts, countryOptions: opts.countryOptions ?? null }, { config, overrideFieldIds: { countries: OVERRIDE }, ...opts });
 
@@ -116,7 +116,7 @@ test('cohort label: trimmed and EGI spelled out', () => {
 test('plan: a row whose Countries already match MEL is left alone', () => {
   const p = plan([melRecord('recM1', 'Ansh', ['recIndia', 'recBihar'])], [websiteRow('recW1', 'Ansh', 'recM1', ['India'])]);
   assert.equal(p.updates.length, 0);
-  assert.equal(p.stats.unchanged, 1);
+  assert.equal(p.stats.unchanged, 2); // Countries and AIM affiliation
 });
 
 test('plan: a differing row gets exactly one update, on the Countries field id only', () => {
@@ -162,16 +162,16 @@ test('plan: a MEL charity with no website row is created with the agreed fields 
   assert.equal(c.fields[F.cohortLabel], '2024 Effective Giving');
   assert.equal(c.fields[F.status], 'Active');
   assert.deepEqual(c.fields[F.countries], ['India']);
-  assert.equal(c.fields[F.undercover], true);
+  assert.equal(c.fields[F.affiliation], 'AIM-black');
   assert.ok(!(F.websiteReady in c.fields));
   assert.ok(!(F.excludeFromWebsite in c.fields));
   assert.ok(c.hidden);
 });
 
-test('plan: a MEL charity that is not undercover is created without the Undercover? key and without blank Countries', () => {
-  const p = plan([melRecord('recM9', 'Plain', [])], []);
+test('plan: a MEL charity with a blank AIM affiliation and no places is created without either field', () => {
+  const p = plan([melRecord('recM9', 'Plain', [], { [M.affiliation]: undefined })], []);
   const c = p.creates[0];
-  assert.ok(!(F.undercover in c.fields));
+  assert.ok(!(F.affiliation in c.fields));
   assert.ok(!(F.countries in c.fields));
 });
 
@@ -193,18 +193,65 @@ test('plan: a website key that points at no MEL record is warned about', () => {
   assert.equal(p.warnings.filter((w) => w.code === 'stale-key').length, 1);
 });
 
-test('plan: an undercover row may outlive its MEL record: no warning, and nothing is written', () => {
-  const p = plan([], [websiteRow('recW1', 'Undercover charity', 'recGone', [], { [F.undercover]: true })]);
+test('plan: an AIM-black row may outlive its MEL record: no warning, and nothing is written', () => {
+  const p = plan([], [websiteRow('recW1', 'Undercover charity', 'recGone', [], { [F.affiliation]: 'AIM-black' })]);
   assert.equal(p.warnings.length, 0);
   assert.equal(p.updates.length, 0);
   assert.equal(p.creates.length, 0);
 });
 
-test('plan: only AIM-black counts as undercover in MEL', () => {
-  for (const [affiliation, ticked] of [['AIM-black', true], ['AIM-promoted', undefined], ['Unique', undefined], ['TBD', undefined], [undefined, undefined]]) {
-    const p = plan([melRecord('recM9', 'New Charity', ['recIndia'], affiliation ? { [M.affiliation]: affiliation } : {})], []);
-    assert.equal(p.creates[0].fields[F.undercover], ticked, String(affiliation));
+test('affiliation: a new row gets the value MEL has', () => {
+  for (const affiliation of ['AIM-promoted', 'AIM-listed', 'AIM-black', 'Unique', 'TBD']) {
+    const p = plan([melRecord('recM9', 'New Charity', ['recIndia'], { [M.affiliation]: affiliation })], []);
+    assert.equal(p.creates[0].fields[F.affiliation], affiliation);
   }
+});
+
+test('affiliation: a change in MEL is copied, and a charity turning AIM-black is never named in the public log', () => {
+  const p = plan([melRecord('recM1', 'Going Quiet', ['recIndia'], { [M.affiliation]: 'AIM-black' })], [websiteRow('recW1', 'Going Quiet', 'recM1', ['India'])]);
+  assert.deepEqual(p.updates[0].fields.map((f) => [f.fieldId, f.after]), [[F.affiliation, 'AIM-black']]);
+  for (const text of [formatPlan(p, { redact: true }).join('\n'), formatStepSummary(p, { redact: true })]) {
+    assert.doesNotMatch(text, /Going Quiet|AIM-black/);
+    assert.match(text, /\[hidden\]/);
+    assert.doesNotMatch(text, /recW1/);
+  }
+  assert.match(formatDigest(p), /Going Quiet: AIM affiliation changed from AIM-promoted to AIM-black/);
+});
+
+test('affiliation: a charity that stops being AIM-black has Website ready? unticked, so it is not published overnight', () => {
+  const black = { [F.affiliation]: 'AIM-black' };
+  const p = plan([melRecord('recM1', 'Coming Out', ['recIndia'])], [websiteRow('recW1', 'Coming Out', 'recM1', ['India'], black)]);
+  assert.deepEqual(p.updates[0].fields.map((f) => [f.fieldId, f.after]), [[F.affiliation, 'AIM-promoted'], [F.websiteReady, false]]);
+  assert.doesNotMatch(formatPlan(p, { redact: true }).join('\n'), /Coming Out|AIM-black/);
+  assert.match(formatDigest(p), /Coming Out: “Website ready\?” unticked, because it was AIM-black until now/);
+  const notReady = plan([melRecord('recM1', 'Coming Out', ['recIndia'])], [websiteRow('recW1', 'Coming Out', 'recM1', ['India'], { ...black, [F.websiteReady]: undefined })]);
+  assert.equal(notReady.updates[0].fields.length, 1);
+  const other = plan([melRecord('recM1', 'A', ['recIndia'])], [websiteRow('recW1', 'A', 'recM1', ['India'], { [F.affiliation]: 'AIM-listed' })]);
+  assert.deepEqual(other.updates[0].fields.map((f) => f.fieldId), [F.affiliation]);
+});
+
+test('affiliation: blank in MEL never clears the website', () => {
+  const p = plan([melRecord('recM1', 'A', ['recIndia'], { [M.affiliation]: undefined })], [websiteRow('recW1', 'A', 'recM1', ['India'], { [F.affiliation]: 'AIM-black' })]);
+  assert.equal(p.updates.length, 0);
+  assert.ok(!hasChanges(p));
+});
+
+test('affiliation: an option the directory does not know is reported, not copied', () => {
+  const p = plan([melRecord('recM1', 'A', ['recIndia'], { [M.affiliation]: 'Renamed' }), melRecord('recM2', 'B', [], { [M.affiliation]: 'Renamed' })], [websiteRow('recW1', 'A', 'recM1', ['India'])]);
+  assert.equal(p.updates.length, 0);
+  assert.ok(!(F.affiliation in p.creates[0].fields));
+  assert.equal(p.warnings.filter((w) => w.code === 'unknown-affiliation').length, 2);
+  assert.ok(hasChanges({ ...p, creates: [] }));
+  assert.match(formatDigest(p), /A: MEL's AIM affiliation is "Renamed"/);
+  assert.doesNotMatch(formatPlan(p, { redact: true }).join('\n'), /A \(recW1\)/);
+});
+
+test('affiliation: the values the page shows are ones the sync knows, and AIM-black is not among them', async () => {
+  const publish = JSON.parse(await readFile(path.join(ROOT, 'config', 'publish.json'), 'utf8'));
+  const shown = publish.publishConditions.selectIn['AIM affiliation'];
+  for (const v of shown) assert.ok(config.affiliation.known.includes(v), v);
+  assert.ok(!shown.includes(config.affiliation.black));
+  assert.deepEqual(publish.stealthConditions.selectIn['AIM affiliation'], [config.affiliation.black]);
 });
 
 test('plan: unlinked website rows are reported with MEL name suggestions, never written', () => {
@@ -239,12 +286,13 @@ test('plan: new select options and missing continents are listed', () => {
 
 test('output: redaction names only rows that are already public; the Slack digest keeps names', () => {
   const mel = [melRecord('recM1', 'Public One', ['recIndia']), melRecord('recM2', 'Secret One', ['recUK'], { [M.affiliation]: 'AIM-black' })];
-  const website = [websiteRow('recW1', 'Public One', 'recM1', []), websiteRow('recW2', 'Secret One', 'recM2', [], { [F.undercover]: true })];
+  const website = [websiteRow('recW1', 'Public One', 'recM1', []), websiteRow('recW2', 'Secret One', 'recM2', [], { [F.affiliation]: 'AIM-black' })];
   const p = plan(mel, website);
   const redacted = formatPlan(p, { redact: true }).join('\n');
   assert.match(redacted, /Public One \(recW1\)/);
   assert.doesNotMatch(redacted, /Secret One/);
-  assert.match(redacted, /\[hidden\] recW2/);
+  assert.match(redacted, /\[hidden\]/);
+  assert.doesNotMatch(redacted, /recW2/); // no record id either: an older log may pair it with the name
   assert.doesNotMatch(redacted, /United Kingdom/); // the hidden row's values are hidden too
   const open = formatPlan(p, { redact: false }).join('\n');
   assert.match(open, /Secret One \(recW2\)/);
@@ -353,7 +401,7 @@ test('output: drift flags appear in the plan, the digest (with the untick instru
   const mel = [melRecord('recM1', 'Animal Ask', ['recUK']), melRecord('recM2', 'Secret', ['recIndia'], { [M.affiliation]: 'AIM-black' })];
   const website = [
     websiteRow('recW1', 'Animal Ask', 'recM1', ['Global'], { [OVERRIDE]: true, [STATE]: 'Vietnam' }),
-    websiteRow('recW2', 'Secret', 'recM2', ['Global'], { [OVERRIDE]: true, [STATE]: 'Vietnam', [F.undercover]: true }),
+    websiteRow('recW2', 'Secret', 'recM2', ['Global'], { [OVERRIDE]: true, [STATE]: 'Vietnam', [F.affiliation]: 'AIM-black' }),
   ];
   const p = planS(mel, website);
   assert.equal(p.drift.length, 2);
@@ -371,7 +419,7 @@ test('output: drift flags appear in the plan, the digest (with the untick instru
   assert.doesNotMatch(redacted, /India/);
   const summary = formatStepSummary(p, { redact: true });
   assert.match(summary, /manual rows flagged \(MEL changed\) \| 2/);
-  assert.match(summary, /\[hidden\] recW2 \| Countries \| \(values hidden\)/);
+  assert.match(summary, /\[hidden\] \| Countries \| \(values hidden\)/);
 });
 
 test('state field: resolved by name as a long text field; wrong type or absence counts as missing', () => {

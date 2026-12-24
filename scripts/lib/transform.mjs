@@ -1,6 +1,8 @@
 // Pure transformation: Airtable records (REST shape: { id, fields: {...} }) -> charities.json data.
 // No network access here. Only allowlisted fields are ever read from a record.
 
+import { selectRules } from './airtable.mjs';
+
 const EXTRA_TRANSLIT = { ł: 'l', ø: 'o', æ: 'ae', œ: 'oe', ß: 'ss', đ: 'd', þ: 'th', ı: 'i' };
 
 export function slugify(input) {
@@ -22,6 +24,7 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 export function isPublishable(fields, conditions) {
   for (const f of conditions.requireChecked || []) if (fields[f] !== true) return false;
   for (const f of conditions.requireUnchecked || []) if (fields[f] === true) return false;
+  for (const [f, allowed] of selectRules(conditions)) if (!allowed.includes(str(fields[f]))) return false;
   if (conditions.statusIn?.length) {
     const status = str(fields[conditions.statusField || 'Status']);
     if (!conditions.statusIn.includes(status)) return false;
@@ -103,7 +106,7 @@ function sortKeys(obj) {
 /**
  * @param {{website: object[], founders: object[]}} records  Airtable records (REST shape)
  * @param {{config: object, continents: object, ignoreReady?: boolean}} deps
- *   ignoreReady (design preview only) drops the "Website ready?" requirement; Undercover/Exclude/Status still apply.
+ *   ignoreReady (design preview only) drops the "Website ready?" requirement; AIM affiliation/Exclude/Status still apply.
  * @returns {{data: object, warnings: string[], stats: object}}
  */
 export function transform({ website, founders }, { config, continents, ignoreReady = false }) {
@@ -283,7 +286,7 @@ export function assertAllowlisted(data) {
 
 /**
  * Aggregate count of charities in stealth mode, per agreed cause tag. Re-checks the conditions in code
- * (status, checked/unchecked flags) so a wrong Airtable filter can't leak a count it shouldn't.
+ * (status, checked/unchecked flags, select values) so a wrong Airtable filter can't leak a count it shouldn't.
  * Returns numbers only; nothing about an individual record is retained.
  */
 export function countStealth(records, { conditions, causeTags }) {
@@ -295,6 +298,7 @@ export function countStealth(records, { conditions, causeTags }) {
     if (conditions.statusIn?.length && !conditions.statusIn.includes(f[statusField])) continue;
     if ((conditions.requireChecked || []).some((k) => f[k] !== true)) continue;
     if ((conditions.requireUnchecked || []).some((k) => f[k] === true)) continue;
+    if (selectRules(conditions).some(([k, allowed]) => !allowed.includes(str(f[k])))) continue;
     total += 1;
     const tags = Array.isArray(f[conditions.countField]) ? f[conditions.countField] : [];
     const publishable = conditions.publishCauses || causeTags;

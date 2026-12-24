@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// MEL -> website sync. Keeps the website base's Countries in step with MEL's "Places of operation", creates a
+// MEL -> website sync. Keeps the website base's Countries (MEL's "Places of operation") and AIM affiliation in step, creates a
 // website row for any MEL charity that has none, and flags hand-curated rows whose MEL list has changed.
 // MEL is only ever read.
 //
@@ -219,7 +219,7 @@ async function main() {
 
   const plan = planSync(
     { mel: data.melCharities, website: data.websiteRows, places, cohorts, countryOptions },
-    { config: cfg, overrideFieldIds: overrides.ids, stateFieldIds: states.ids, statusIn: publish.publishConditions.statusIn, continents }
+    { config: cfg, overrideFieldIds: overrides.ids, stateFieldIds: states.ids, statusIn: publish.publishConditions.statusIn, affiliationIn: publish.publishConditions.selectIn['AIM affiliation'], continents }
   );
 
   log('');

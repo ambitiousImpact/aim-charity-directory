@@ -1,5 +1,5 @@
 {
-  "$comment": "Nightly MEL -> website sync (scripts/sync-from-mel.mjs). MEL is read-only, always. Fields are addressed by FIELD ID in both bases so a rename cannot silently break the mapping; the one exception is the override checkbox, which is looked up by NAME at run time (see website.overrideFieldsByName). The website base's Countries follow MEL's 'Places of operation'; Status, Cohort label and Undercover? are computed too but only written when listed under sync.fields.",
+  "$comment": "Nightly MEL -> website sync (scripts/sync-from-mel.mjs). MEL is read-only, always. Fields are addressed by FIELD ID in both bases so a rename cannot silently break the mapping; the one exception is the override checkbox, which is looked up by NAME at run time (see website.overrideFieldsByName). The website base's Countries follow MEL's 'Places of operation' and its AIM affiliation follows MEL's; Status and Cohort label are computed too but only written when listed under sync.fields.",
   "mel": {
     "baseId": "app6tmBJhcfCS7FLs",
     "baseName": "Research Team - CEIP Database",
@@ -51,7 +51,7 @@
       "status": "fld0ZJp81mde5515m",
       "cohortLabel": "fldmWZpfdC8Yd3c7m",
       "websiteReady": "fldqsaNbJoMf8jkXr",
-      "undercover": "fldA72UfjLbkwOkj6",
+      "affiliation": "fld1rYsLwmwwNdNzH",
       "excludeFromWebsite": "fldkJlELtNnkrtupM"
     },
     "overrideFieldsByName": {
@@ -71,9 +71,14 @@
       "countries": "fldA4RUnM2BetxaRt"
     }
   },
+  "affiliation": {
+    "$comment": "Values of AIM affiliation the sync copies from MEL. Anything else (an option added or renamed in MEL) is reported in Slack and not copied, so a rename can't empty the page; add it here, and to config/publish.json if it may be shown. black: the value that keeps a charity off the page.",
+    "known": ["AIM-promoted", "AIM-listed", "AIM-black", "Unique", "TBD"],
+    "black": "AIM-black"
+  },
   "sync": {
-    "$comment": "fields: which computed fields are written to existing rows (keys of the registry in scripts/lib/mel-sync.mjs: countries, status, cohortLabel, undercover). Add a key here, add its override checkbox above, and the nightly job starts writing it. createMissingRows: a MEL charity with no website row gets one (Display name, MEL Charity ID, Cohort label, Status, Countries; Undercover? ticked when MEL says so; Website ready? left unticked).",
-    "fields": ["countries"],
+    "$comment": "fields: which computed fields are written to existing rows (keys of the registry in scripts/lib/mel-sync.mjs: countries, affiliation, status, cohortLabel). Add a key here, add its override checkbox above if a row may be curated by hand, and the nightly job starts writing it. createMissingRows: a MEL charity with no website row gets one (Display name, MEL Charity ID, Cohort label, Status, Countries, AIM affiliation; Website ready? left unticked).",
+    "fields": ["countries", "affiliation"],
     "createMissingRows": true
   },
   "countryNameMap": {
